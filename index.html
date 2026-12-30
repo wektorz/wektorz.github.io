@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spinning Capybara</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse at 50% 40%, #3a2f2a 0%, #1c1614 70%);
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #f0e8e0;
+  }
+  #scene { display: block; width: 100%; height: 100%; }
+  header {
+    position: fixed; top: 1.2rem; left: 50%; transform: translateX(-50%);
+    text-align: center; pointer-events: none; z-index: 2;
+  }
+  h1 { font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 700; letter-spacing: .02em; }
+  p.tag { opacity: .65; font-size: .9rem; margin-top: .3rem; }
+  #status {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    font-size: 1.1rem; opacity: .8; z-index: 3; pointer-events: none;
+  }
+  footer {
+    position: fixed; bottom: .8rem; left: 0; right: 0;
+    text-align: center; font-size: .72rem; opacity: .55; z-index: 2;
+  }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<header>
+  <h1>Spinning Capybara</h1>
+  <p class="tag">drag to look around &middot; scroll to zoom</p>
+</header>
+<div id="status">Loading capybara…</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const canvas = document.getElementById('scene');
+const status = document.getElementById('status');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.6, 5);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 0.8, 0);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 2;
+controls.maxDistance = 12;
+
+// Lighting
+scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40342c, 1.2));
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(3, 5, 4);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x88aaff, 0.6);
+rim.position.set(-4, 2, -3);
+scene.add(rim);
+
+// Soft ground shadow disc
+const shadow = new THREE.Mesh(
+  new THREE.CircleGeometry(1.4, 48),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
+);
+shadow.rotation.x = -Math.PI / 2;
+scene.add(shadow);
+
+// Capybara
+const pivot = new THREE.Group();
+scene.add(pivot);
+
+new GLTFLoader().load('assets/capybara.glb', (gltf) => {
+  const model = gltf.scene;
+
+  // Normalize: sit on y=0, center X/Z, scale to ~2 units wide
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const scale = 2.0 / Math.max(size.x, size.y, size.z);
+  model.scale.setScalar(scale);
+  model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+
+  pivot.add(model);
+  shadow.scale.setScalar(Math.max(size.x, size.z) * scale * 0.75);
+  status.style.display = 'none';
+}, undefined, () => {
+  status.textContent = 'Failed to load model 😢';
+});
+
+// Spin
+const clock = new THREE.Clock();
+let spinSpeed = 0.8; // rad/s
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') spinSpeed = Math.max(spinSpeed - 0.4, -4);
+  if (e.key === 'ArrowRight') spinSpeed = Math.min(spinSpeed + 0.4, 4);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  pivot.rotation.y += spinSpeed * dt;
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
