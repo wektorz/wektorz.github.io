@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { P } from './params.js';
 import { createRenderer } from './renderer.js';
 import { createWorld, createControls, setupEnvironment } from './world.js';
@@ -7,6 +6,9 @@ import { buildBackdrop } from './backdrop.js';
 import { buildGrass } from './grass.js';
 import { buildDust, updateDust } from './dust.js';
 import { loadCapybara } from './capybara.js';
+import { createLoop } from './loop.js';
+import { createSpinSystem } from './spin.js';
+import { createWindSystem } from './wind.js';
 
 const canvas = document.getElementById('scene');
 const status = document.getElementById('status');
@@ -37,29 +39,19 @@ const { dustGeo } = buildDust(scene, P);
 
 const pivot = loadCapybara(scene, status, statusBar, fail);
 
-// Spin
-const clock = new THREE.Clock();
+// Simulation: fixed-timestep systems; render reads the latest state.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let spinSpeed = reducedMotion.matches ? 0 : P.spin.speed; // rad/s
-
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowLeft') spinSpeed = Math.max(spinSpeed - P.spin.step, -P.spin.max);
-  if (e.key === 'ArrowRight') spinSpeed = Math.min(spinSpeed + P.spin.step, P.spin.max);
-});
+const loop = createLoop({ simHz: 60 });
+loop.add(createSpinSystem(pivot, reducedMotion));
+loop.add(createWindSystem(wind, (t) => updateDust(dustGeo, P, t), dustGeo, reducedMotion));
 
 let visible = true;
 document.addEventListener('visibilitychange', () => {
   visible = !document.hidden;
-  if (visible) clock.getDelta(); // swallow the paused gap
+  if (visible) loop.start(); else loop.stop();
 });
 
-renderer.setAnimationLoop(() => {
-  if (!visible) return;
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const windScale = reducedMotion.matches ? 0 : 1; // respect prefers-reduced-motion
-  wind.uTime.value += dt * windScale;
-  if (windScale) updateDust(dustGeo, P, dt);
-  pivot.rotation.y += spinSpeed * dt;
+loop.onRender(() => {
   controls.update();
   renderer.render(scene, camera);
 });
@@ -69,3 +61,5 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+loop.start();

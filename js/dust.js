@@ -20,12 +20,12 @@ export function buildDust(scene, P) {
   return { dust, dustGeo };
 }
 
-// Advance dust positions with the wind; wraps around the field span.
-export function updateDust(dustGeo, P, dt) {
+// Advance dust positions with the wind clock; wraps around the field span.
+export function updateDust(dustGeo, P, t) {
   const dp = dustGeo.attributes.position;
   const half = P.dust.span / 2;
   for (let i = 0; i < P.dust.count; i++) {
-    let x = dp.getX(i) + dt * (0.4 + (i % 5) * 0.15);
+    let x = dp.getX(i) + (0.4 + (i % 5) * 0.15) * t;
     if (x > half) x -= P.dust.span;
     dp.setX(i, x);
   }
