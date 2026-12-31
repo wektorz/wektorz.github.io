@@ -40,19 +40,21 @@ function makeMangoGeometry(radius) {
   geo.computeVertexNormals();
 
   // Vertex colors along the long axis: green near the stem, golden-orange
-  // through the body, red blush on the opposite cheek.
+  // through the body, red blush on the opposite cheek. This carries the
+  // whole ripening gradient -- the texture is detail-only, so there is no
+  // UV seam to show a color jump.
   const colors = new Float32Array(pos.count * 3);
-  const green = new THREE.Color(0x6f9c33);
-  const gold = new THREE.Color(0xe8a33d);
-  const red = new THREE.Color(0xd9542b);
+  const green = new THREE.Color(0x557f22);
+  const gold = new THREE.Color(0xe09a3c);
+  const red = new THREE.Color(0xc44628);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const t = THREE.MathUtils.clamp(v.x / (radius * 1.32), -1, 1); // -1 stem, +1 blush
     if (t < 0) {
-      c.lerpColors(green, gold, (t + 1) * 0.9);
+      c.lerpColors(green, gold, Math.pow(t + 1, 0.8));
     } else {
-      c.lerpColors(gold, red, t * t);
+      c.lerpColors(gold, red, Math.pow(t, 1.6));
     }
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
@@ -101,7 +103,8 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
   const mangoRough = texLoader.load('assets/textures/mango-roughness.png');
   const mangoNormal = texLoader.load('assets/textures/mango-normal.png');
   const mangoMat = new THREE.MeshPhysicalMaterial({
-    map: mangoAlbedo,
+    vertexColors: true,      // axial ripening gradient (seam-free)
+    map: mangoAlbedo,        // detail-only skin texture, multiplied on top
     roughnessMap: mangoRough,
     normalMap: mangoNormal,
     normalScale: new THREE.Vector2(0.8, 0.8),
