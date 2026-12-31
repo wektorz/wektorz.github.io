@@ -190,8 +190,7 @@
       "radius": 0.25,
       "lifetime": 12,
       "dropHeight": 4,
-      "restitution": 0.65,
-      "color": "0xc96f3a"
+      "restitution": 0.65
     },
     "throw": {
       "speed": 9,

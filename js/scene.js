@@ -29,7 +29,7 @@ const SCHEMA = {
     gravity: ['vec3'],
     balls: {
       max: ['int', 'min1'], radius: ['number'], lifetime: ['number'],
-      dropHeight: ['number'], restitution: ['number', 'min0'], color: ['color'],
+      dropHeight: ['number'], restitution: ['number', 'min0'],
     },
     throw: { speed: ['number', 'min0'], spawnAhead: ['number', 'min0'], minScale: ['number', 'min0'], powerGain: ['number', 'min0'], powerRange: ['number', 'min1'], holdDepth: ['number', 'min0'] },
     easterEgg: { throwCount: ['int', 'min1'], popupMs: ['number', 'min0'], message: ['string'] },

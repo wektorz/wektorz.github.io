@@ -7,6 +7,53 @@ import * as RAPIER from 'rapier';
 const UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion();
 
+// Mango visual: a sphere deformed into the classic mango silhouette —
+// stretched along x, slightly flattened in z, with a dimple at the stem
+// end. The physics collider stays a sphere of the same radius.
+function makeMangoGeometry(radius) {
+  const geo = new THREE.SphereGeometry(radius, 24, 16);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    // Elongate along the local x axis; squash z a touch.
+    v.x *= 1.25;
+    v.z *= 0.85;
+    // Stem dimple: pull the +x tip inward where the stem sits.
+    const tip = Math.max(0, v.x / (radius * 1.25) - 0.75) / 0.25;
+    v.x -= tip * radius * 0.18;
+    v.y *= 1 + tip * 0.1;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Mango skin: warm green-to-orange gradient with a red blush, painted on a
+// small canvas so every mango shares one texture.
+function makeMangoTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 128, 0);
+  g.addColorStop(0, '#7ba23f');   // stem end: green
+  g.addColorStop(0.35, '#c9a23a'); // mid: golden
+  g.addColorStop(0.7, '#e08a2e');  // body: orange
+  g.addColorStop(1, '#d4562a');    // blush end: red-orange
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 64);
+  // A few darker speckles for skin character.
+  ctx.fillStyle = 'rgba(120, 70, 20, 0.18)';
+  for (let i = 0; i < 40; i++) {
+    ctx.beginPath();
+    ctx.arc(Math.random() * 128, Math.random() * 64, 1 + Math.random() * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S, camera, onRender) {
   await RAPIER.init();
   const pivot = await pivotPromise;
@@ -36,15 +83,16 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     capyBody
   );
 
-  // Ball pool: grows on demand up to B.max so an idle scene allocates
-  // nothing; each slot is a mesh + rigid body pair.
-  const ballGeo = new THREE.SphereGeometry(B.radius, 20, 14);
-  const ballMat = new THREE.MeshStandardMaterial({ color: B.color, roughness: 0.55 });
+  // Mango pool: grows on demand up to B.max so an idle scene allocates
+  // nothing; each slot is a mesh + rigid body pair. Physics stays a sphere
+  // (collider radius B.radius); the visual is a mango-shaped ellipsoid.
+  const mangoGeo = makeMangoGeometry(B.radius);
+  const mangoMat = new THREE.MeshStandardMaterial({ map: makeMangoTexture(), roughness: 0.5 });
   const balls = [];
 
   function growBall() {
     if (balls.length >= B.max) return null;
-    const mesh = new THREE.Mesh(ballGeo, ballMat);
+    const mesh = new THREE.Mesh(mangoGeo, mangoMat);
     mesh.castShadow = true;
     mesh.visible = false;
     scene.add(mesh);
