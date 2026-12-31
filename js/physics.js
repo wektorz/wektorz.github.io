@@ -36,21 +36,27 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
     capyBody
   );
 
-  // Ball pool: mesh + rigid body pairs.
+  // Ball pool: grows on demand up to B.max so an idle scene allocates
+  // nothing; each slot is a mesh + rigid body pair.
   const ballGeo = new THREE.SphereGeometry(B.radius, 20, 14);
   const ballMat = new THREE.MeshStandardMaterial({ color: B.color, roughness: 0.55 });
   const balls = [];
-  for (let i = 0; i < B.max; i++) {
+
+  function growBall() {
+    if (balls.length >= B.max) return null;
     const mesh = new THREE.Mesh(ballGeo, ballMat);
     mesh.castShadow = true;
     mesh.visible = false;
     scene.add(mesh);
-    balls.push({ mesh, body: null, age: 0, active: false });
+    const ball = { mesh, body: null, age: 0, active: false };
+    balls.push(ball);
+    return ball;
   }
 
   function spawnBall(x, y, z, vx, vy, vz) {
-    const ball = balls.find((b) => !b.active);
-    if (!ball) return null;
+    let ball = balls.find((b) => !b.active);
+    if (!ball) ball = growBall();
+    if (!ball) return null; // pool exhausted at B.max
     if (ball.body) { world.removeRigidBody(ball.body); ball.body = null; }
     ball.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
