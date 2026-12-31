@@ -163,7 +163,7 @@ const sky = new THREE.Mesh(
 scene.add(sky);
 
 // Distant hills silhouettes
-const hillMat = new THREE.MeshStandardMaterial({ color: 0x241b14, roughness: 1 });
+const hillMat = new THREE.MeshStandardMaterial({ color: 0x2c2318, roughness: 1 });
 for (let i = 0; i < 12; i++) {
   const angle = (i / 12) * Math.PI * 2 + 0.4;
   const radius = 18 + (i % 3) * 5;
@@ -176,7 +176,7 @@ for (let i = 0; i < 12; i++) {
 // Ground plane that receives the cast shadow
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(40, 64),
-  new THREE.MeshStandardMaterial({ color: 0x33291f, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0x3d3322, roughness: 1 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -239,8 +239,8 @@ const grassMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {
     uTime: wind.uTime,
-    uBase: { value: new THREE.Color(0x22301a) },   // shaded root
-    uTip: { value: new THREE.Color(0x86a04e) },    // sunlit tip
+    uBase: { value: new THREE.Color(0x2e3d1e) },   // shaded root
+    uTip: { value: new THREE.Color(0x9cae4a) },    // sunlit green tip
     uFog: { value: new THREE.Color(0x1c1614) },
     uFogNear: { value: 14 },
     uFogFar: { value: 38 },
@@ -281,14 +281,14 @@ const grassMat = new THREE.ShaderMaterial({
     varying vec3 vNormal;
     void main() {
       vec3 col = mix(uBase, uTip, vH);
-      col *= mix(0.55, 1.0, vH); // ambient occlusion near the ground
+      col *= mix(0.65, 1.0, vH); // ambient occlusion near the ground
       float diff = max(dot(normalize(vNormal), uLightDir), 0.0);
-      col *= 0.55 + 0.45 * diff;
-      col *= mix(vec3(1.0), uLightColor, 0.6); // same warm key as the capybara
+      col *= 0.62 + 0.55 * diff;
+      col *= mix(vec3(1.0), uLightColor, 0.3); // gentle warm key, keeps grass green
       // Backlit translucency: blades glow when seen against the light
       vec3 viewDir = normalize(cameraPosition - vWorld);
       float back = pow(max(dot(viewDir, -uLightDir), 0.0), 3.0) * vH;
-      col += vec3(0.45, 0.5, 0.2) * back * 0.6;
+      col += vec3(0.42, 0.5, 0.18) * back * 0.7;
       float fogF = smoothstep(uFogNear, uFogFar, length(cameraPosition - vWorld));
       col = mix(col, uFog, fogF);
       gl_FragColor = vec4(col, 1.0);
