@@ -41,7 +41,7 @@ PARAMS = {
     "GRASS_BLADES": "5",
     "GRASS_HEIGHT": "0.45",
     "GRASS_WIDTH": "0.055",
-    "GRASS_COUNT": "5000",
+    "GRASS_COUNT": "8000",
     "GRASS_INNER": "1.2",
     "GRASS_OUTER": "11",
     "GRASS_BASE": "0x2e3d1e",
