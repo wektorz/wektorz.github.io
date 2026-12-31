@@ -6,10 +6,10 @@ import * as RAPIER from 'rapier';
 // All tunables live in scene.json under "physics".
 const UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion();
-const _base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 
-export async function createPhysicsSystem(scene, pivot, reducedMotion, S) {
+export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S) {
   await RAPIER.init();
+  const pivot = await pivotPromise;
   const [gx, gy, gz] = S.physics.gravity;
   const world = new RAPIER.World({ x: gx, y: gy, z: gz });
   const B = S.physics.balls;
@@ -22,14 +22,18 @@ export async function createPhysicsSystem(scene, pivot, reducedMotion, S) {
       .setRestitution(0.2)
   );
 
-  // Kinematic capsule approximating the capybara so balls bounce off it.
-  // The capsule follows the spin pivot each step. Capsule axis is Y by
-  // default; rotate it horizontal (along X) to match the body.
+  // Kinematic collider matching the capybara's real shape: a convex hull
+  // of points sampled off the loaded mesh, so balls rest on the back and
+  // bounce off the sides instead of floating on an invisible capsule.
+  // The body follows the spin pivot each step.
   const capyBody = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.5, 0)
+    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0, 0)
   );
-  world.createCollider(RAPIER.ColliderDesc.capsule(0.35, 0.55), capyBody);
-  capyBody.setRotation({ x: 0, y: 0, z: 0.7071, w: 0.7071 }, true);
+  // Rapier's convexHull wants a flat [x, y, z, ...] array.
+  world.createCollider(
+    RAPIER.ColliderDesc.convexHull(new Float32Array(pivot.userData.collisionPoints)),
+    capyBody
+  );
 
   // Ball pool: mesh + rigid body pairs.
   const ballGeo = new THREE.SphereGeometry(B.radius, 20, 14);
@@ -75,10 +79,10 @@ export async function createPhysicsSystem(scene, pivot, reducedMotion, S) {
   return function physicsSystem(simDt) {
     if (reducedMotion.matches) return;
 
-    // Keep the capybara capsule synced with the spinning pivot: the
-    // pivot's Y spin composed with the horizontal-capsule base rotation.
-    capyBody.setNextKinematicTranslation({ x: pivot.position.x, y: 0.5, z: pivot.position.z });
-    _q.setFromAxisAngle(UP, pivot.rotation.y).multiply(_base);
+    // Keep the capybara hull synced with the spinning pivot: same
+    // position and Y rotation as the visual pivot.
+    capyBody.setNextKinematicTranslation({ x: pivot.position.x, y: pivot.position.y, z: pivot.position.z });
+    _q.setFromAxisAngle(UP, pivot.rotation.y);
     capyBody.setNextKinematicRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w });
 
     world.step();

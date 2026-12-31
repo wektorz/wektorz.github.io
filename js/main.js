@@ -48,16 +48,19 @@ async function boot() {
   buildGrass(scene, S, wind);
   const { dustGeo } = buildDust(scene, S);
 
-  const pivot = loadCapybara(scene, status, statusBar, fail);
+  // Physics waits for the model so the collider can hull its surface.
+  const pivotPromise = loadCapybara(scene, status, statusBar, fail);
 
   // Simulation: fixed-timestep systems; render reads the latest state.
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const loop = createLoop({ simHz: 60 });
-  loop.add(createSpinSystem(pivot, reducedMotion, S));
   loop.add(createWindSystem(wind, dustGeo, S, updateDust, reducedMotion));
+  // Spin starts once the model resolves; the pivot group exists immediately,
+  // so rotation applies as soon as the model is inside it.
+  pivotPromise.then((pivot) => loop.add(createSpinSystem(pivot, reducedMotion, S)));
 
-  // Physics loads its WASM async; the system registers when ready.
-  createPhysicsSystem(scene, pivot, reducedMotion, S).then((physics) => loop.add(physics));
+  // Physics loads its WASM async and awaits the model; registers when ready.
+  createPhysicsSystem(scene, pivotPromise, reducedMotion, S).then((physics) => loop.add(physics));
 
   let visible = true;
   document.addEventListener('visibilitychange', () => {
