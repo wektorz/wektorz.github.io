@@ -190,6 +190,70 @@ contact.rotation.x = -Math.PI / 2;
 contact.position.y = 0.002;
 scene.add(contact);
 
+// Grass: instanced tapered blades, bent by a wind shader
+const grassGeo = new THREE.PlaneGeometry(0.07, 0.5, 1, 3);
+{
+  const pos = grassGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setX(i, pos.getX(i) * (1 - ((pos.getY(i) + 0.25) / 0.5) * 0.85));
+  }
+  grassGeo.computeVertexNormals();
+  grassGeo.translate(0, 0.25, 0); // base sits on the ground
+}
+const wind = { uTime: { value: 0 } };
+const grassMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+grassMat.onBeforeCompile = (shader) => {
+  shader.uniforms.uTime = wind.uTime;
+  shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+    float phase = instanceMatrix[3][0] * 2.7 + instanceMatrix[3][2] * 3.3;
+    float gust = 0.65 + 0.35 * sin(uTime * 0.6 + phase * 0.15);
+    float sway = sin(uTime * 1.8 + phase) + 0.4 * sin(uTime * 3.9 + phase * 1.7);
+    float bend = pow(clamp(transformed.y / 0.5, 0.0, 1.0), 1.6);
+    transformed.x += sway * 0.09 * gust * bend;
+    transformed.z += sway * 0.05 * gust * bend;`
+  );
+};
+const GRASS_COUNT = 900;
+const grass = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
+grass.frustumCulled = false; // instance spread exceeds the base geometry's bounds
+{
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+  for (let i = 0; i < GRASS_COUNT; i++) {
+    const r = Math.sqrt(1.4 ** 2 + Math.random() * (9 ** 2 - 1.4 ** 2));
+    const a = Math.random() * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    dummy.rotation.y = Math.random() * Math.PI;
+    dummy.scale.setScalar(0.7 + Math.random() * 0.9);
+    dummy.updateMatrix();
+    grass.setMatrixAt(i, dummy.matrix);
+    tint.setHSL(0.19 + Math.random() * 0.06, 0.45 + Math.random() * 0.2, 0.32 + Math.random() * 0.14);
+    grass.setColorAt(i, tint);
+  }
+  grass.instanceColor.needsUpdate = true;
+}
+scene.add(grass);
+
+// Drifting dust makes the wind visible
+const DUST = 250;
+const dustGeo = new THREE.BufferGeometry();
+{
+  const p = new Float32Array(DUST * 3);
+  for (let i = 0; i < DUST; i++) {
+    p[i * 3] = (Math.random() - 0.5) * 24;
+    p[i * 3 + 1] = 0.2 + Math.random() * 3;
+    p[i * 3 + 2] = (Math.random() - 0.5) * 24;
+  }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+}
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+  color: 0xcbb890, size: 0.035, transparent: true, opacity: 0.45,
+  depthWrite: false, sizeAttenuation: true,
+}));
+scene.add(dust);
+
 // Capybara
 const pivot = new THREE.Group();
 scene.add(pivot);
@@ -241,6 +305,17 @@ document.addEventListener('visibilitychange', () => {
 renderer.setAnimationLoop(() => {
   if (!visible) return;
   const dt = Math.min(clock.getDelta(), 0.05);
+  const windScale = reducedMotion.matches ? 0 : 1; // respect prefers-reduced-motion
+  wind.uTime.value += dt * windScale;
+  if (windScale) {
+    const dp = dustGeo.attributes.position;
+    for (let i = 0; i < DUST; i++) {
+      let x = dp.getX(i) + dt * (0.4 + (i % 5) * 0.15);
+      if (x > 12) x -= 24;
+      dp.setX(i, x);
+    }
+    dp.needsUpdate = true;
+  }
   pivot.rotation.y += spinSpeed * dt;
   controls.update();
   renderer.render(scene, camera);
