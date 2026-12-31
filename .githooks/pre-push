@@ -1,5 +1,6 @@
 #!/bin/sh
-# Refuse to push a stale index.html: it must match template.html + gen.py.
+# Refuse to push stale generated files: js/params.js must match gen.py,
+# and every js/*.js module must parse as ES module syntax.
 # If this fails, run:  python3 gen.py  and commit the result.
 set -e
 
@@ -15,12 +16,16 @@ repo, tmp = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(repo))
 import gen  # noqa: E402
 
-template = (repo / "template.html").read_text()
-tmp.write_text(gen.render(template, gen.PARAMS))
+tmp.write_text(gen.render(gen.PARAMS))
 EOF
 
-if ! cmp -s "$tmp" "$repo/index.html"; then
-  echo "pre-push: index.html is out of date — it does not match template.html + gen.py." >&2
+if ! cmp -s "$tmp" "$repo/js/params.js"; then
+  echo "pre-push: js/params.js is out of date — it does not match gen.py's PARAMS." >&2
   echo "pre-push: run 'python3 gen.py', review the diff, commit, and push again." >&2
   exit 1
 fi
+
+# Syntax-check every module (including generated params.js).
+for f in "$repo"/js/*.js; do
+  node --check "$f" || { echo "pre-push: $f does not parse as an ES module." >&2; exit 1; }
+done
