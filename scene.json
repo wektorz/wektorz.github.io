@@ -192,6 +192,22 @@
       "dropHeight": 4,
       "restitution": 0.65,
       "color": "0xc96f3a"
+    },
+    "throw": {
+      "speed": 9,
+      "spawnAhead": 0.6
+    },
+    "easterEgg": {
+      "throwCount": 100,
+      "popupMs": 4000
     }
+  },
+  "quality": {
+    "targetFps": 45,
+    "slowFactor": 1.6,
+    "slowRatio": 0.5,
+    "window": 90,
+    "maxTier": 3,
+    "grassScaleDown": 0.5
   }
 }

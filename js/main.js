@@ -10,6 +10,8 @@ import { createLoop } from './loop.js';
 import { createSpinSystem } from './spin.js';
 import { createWindSystem } from './wind.js';
 import { createPhysicsSystem } from './physics.js';
+import { createThrowSystem } from './throw.js';
+import { createQualitySystem } from './quality.js';
 
 const canvas = document.getElementById('scene');
 const status = document.getElementById('status');
@@ -60,7 +62,17 @@ async function boot() {
   pivotPromise.then((pivot) => loop.add(createSpinSystem(pivot, reducedMotion, S)));
 
   // Physics loads its WASM async and awaits the model; registers when ready.
-  createPhysicsSystem(scene, pivotPromise, reducedMotion, S).then((physics) => loop.add(physics));
+  // Throws and the easter egg ride on the physics system once it exists.
+  createPhysicsSystem(scene, pivotPromise, reducedMotion, S).then((physics) => {
+    loop.add(physics);
+    loop.add(createThrowSystem(canvas, camera, controls, physics, S));
+  });
+
+  // Adaptive quality: degrade pixel ratio, grass density, shadows under load.
+  const grass = scene.children.find((o) => o.isInstancedMesh);
+  const quality = createQualitySystem(renderer, grass, S, () => {
+    renderer.shadowMap.needsUpdate = true;
+  });
 
   let visible = true;
   document.addEventListener('visibilitychange', () => {
@@ -69,6 +81,7 @@ async function boot() {
   });
 
   loop.onRender(() => {
+    quality();
     controls.update();
     renderer.render(scene, camera);
   });

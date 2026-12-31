@@ -31,6 +31,13 @@ const SCHEMA = {
       max: ['int', 'min1'], radius: ['number'], lifetime: ['number'],
       dropHeight: ['number'], restitution: ['number', 'min0'], color: ['color'],
     },
+    throw: { speed: ['number', 'min0'], spawnAhead: ['number', 'min0'] },
+    easterEgg: { throwCount: ['int', 'min1'], popupMs: ['number', 'min0'] },
+  },
+  quality: {
+    targetFps: ['number', 'min1'], slowFactor: ['number', 'min1'],
+    slowRatio: ['number', 'min0'], window: ['int', 'min1'],
+    maxTier: ['int', 'min0'], grassScaleDown: ['number', 'min0'],
   },
 };
 

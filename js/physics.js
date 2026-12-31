@@ -13,6 +13,7 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
   const [gx, gy, gz] = S.physics.gravity;
   const world = new RAPIER.World({ x: gx, y: gy, z: gz });
   const B = S.physics.balls;
+  const EGG = S.physics.easterEgg;
 
   // Fixed ground plane collider (matches the visual ground disc).
   world.createCollider(
@@ -47,17 +48,14 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
     balls.push({ mesh, body: null, age: 0, active: false });
   }
 
-  function dropBall() {
+  function spawnBall(x, y, z, vx, vy, vz) {
     const ball = balls.find((b) => !b.active);
-    if (!ball) return;
+    if (!ball) return null;
     if (ball.body) { world.removeRigidBody(ball.body); ball.body = null; }
-    // Drop from above the capybara with a little random offset.
-    const x = (Math.random() - 0.5) * 1.2;
-    const z = (Math.random() - 0.5) * 1.2;
     ball.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(x, B.dropHeight, z)
-        .setLinvel((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5)
+        .setTranslation(x, y, z)
+        .setLinvel(vx, vy, vz)
         .setCcdEnabled(true)
     );
     world.createCollider(
@@ -67,6 +65,33 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
     ball.mesh.visible = true;
     ball.age = 0;
     ball.active = true;
+    return ball;
+  }
+
+  // Drop from above the capybara with a little random offset (Space).
+  function dropBall() {
+    const x = (Math.random() - 0.5) * 1.2;
+    const z = (Math.random() - 0.5) * 1.2;
+    spawnBall(x, B.dropHeight, z,
+      (Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5);
+  }
+
+  // Throw a ball from a world-space origin along a direction with speed.
+  let throwCount = 0;
+  function throwBall(origin, dir, speed) {
+    const ball = spawnBall(origin.x, origin.y, origin.z, dir.x * speed, dir.y * speed, dir.z * speed);
+    if (!ball) return;
+    throwCount++;
+    if (throwCount === EGG.THROW_COUNT) eggPopup();
+  }
+
+  // Easter egg: 100 throws earns a greeting.
+  function eggPopup() {
+    const el = document.createElement('div');
+    el.className = 'egg-popup';
+    el.textContent = 'hi iom players';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), EGG.POPUP_MS);
   }
 
   window.addEventListener('keydown', (e) => {
@@ -74,10 +99,10 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
   });
 
   // Debug hook for headless verification; harmless in production.
-  window.__physicsDebug = { balls, world, capyBody };
+  window.__physicsDebug = { balls, world, capyBody, throwBall, get throws() { return throwCount; } };
 
-  return function physicsSystem(simDt) {
-    if (reducedMotion.matches) return;
+  const system = function physicsSystem(simDt) {
+    const frozen = reducedMotion.matches;
 
     // Keep the capybara hull synced with the spinning pivot: same
     // position and Y rotation as the visual pivot.
@@ -85,17 +110,21 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
     _q.setFromAxisAngle(UP, pivot.rotation.y);
     capyBody.setNextKinematicRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w });
 
+    // Step even when motion is reduced: thrown balls must still interact
+    // with the world. Only aging/recycling is frozen.
     world.step();
 
     for (const ball of balls) {
       if (!ball.active) continue;
-      ball.age += simDt;
-      if (ball.age > B.lifetime || ball.body.translation().y < -5) {
-        ball.active = false;
-        ball.mesh.visible = false;
-        world.removeRigidBody(ball.body);
-        ball.body = null;
-        continue;
+      if (!frozen) {
+        ball.age += simDt;
+        if (ball.age > B.lifetime || ball.body.translation().y < -5) {
+          ball.active = false;
+          ball.mesh.visible = false;
+          world.removeRigidBody(ball.body);
+          ball.body = null;
+          continue;
+        }
       }
       const t = ball.body.translation();
       const r = ball.body.rotation();
@@ -103,4 +132,8 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
       ball.mesh.quaternion.set(r.x, r.y, r.z, r.w);
     }
   };
+
+  // The throw system consumes this via physics.throwBall.
+  system.throwBall = throwBall;
+  return system;
 }
