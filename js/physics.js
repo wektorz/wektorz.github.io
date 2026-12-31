@@ -78,6 +78,8 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
   // the count tracks attempts, not successful spawns, so a full pool
   // cannot stall it.
   let throwCount = 0;
+  let eggActive = false;
+  let eggDeadline = 0;
   function countSpawn() {
     throwCount++;
     if (throwCount === EGG.throwCount) eggPopup();
@@ -98,40 +100,52 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     spawnBall(origin.x, origin.y, origin.z, dir.x * speed, dir.y * speed, dir.z * speed);
   }
 
-  // Easter egg: 100 throws earns a speech bubble beside the capybara's
-  // head that tracks it on screen for EGG.popupMs, then fades out.
-  const _bubblePos = new THREE.Vector3();
+  // Easter egg: 100 spawned balls earns a speech-bubble sprite above the
+  // capybara's head. It lives in the scene for EGG.popupMs, bobbing and
+  // facing the camera, then despawns. No DOM, no per-frame hooks.
   function eggPopup() {
-    const el = document.createElement('div');
-    el.className = 'egg-popup';
-    el.textContent = EGG.message;
-    document.body.appendChild(el);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const font = '700 64px system-ui, sans-serif';
+    ctx.font = font;
+    const text = EGG.message;
+    const pad = 48;
+    canvas.width = Math.ceil(ctx.measureText(text).width) + pad * 2;
+    canvas.height = 160;
+    // Rounded speech bubble.
+    ctx.font = font;
+    ctx.fillStyle = 'rgba(28, 22, 20, 0.92)';
+    ctx.strokeStyle = 'rgba(240, 232, 224, 0.5)';
+    ctx.lineWidth = 4;
+    const r = 40;
+    ctx.beginPath();
+    ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 40, r);
+    ctx.fill();
+    ctx.stroke();
+    // Tail.
+    ctx.beginPath();
+    ctx.moveTo(canvas.width * 0.3, canvas.height - 40);
+    ctx.lineTo(canvas.width * 0.3 - 24, canvas.height - 4);
+    ctx.lineTo(canvas.width * 0.3 + 24, canvas.height - 40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f0e8e0';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, pad, (canvas.height - 40) / 2 + 4);
 
-    const head = new THREE.Vector3(0, 1.3, 0); // capybara head, local space
-    const deadline = performance.now() + EGG.popupMs;
-    const remove = () => {
-      el.remove();
-      window.__eggBubble = null;
-    };
-    window.__eggBubble = { el, remove };
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(material);
+    const scale = 0.011; // world units per canvas pixel
+    sprite.scale.set(canvas.width * scale, canvas.height * scale, 1);
+    sprite.position.set(0, 2.4, 0); // above the head, in pivot space
+    pivot.add(sprite);
+    window.__eggSprite = sprite;
 
-    function track() {
-      if (performance.now() > deadline) {
-        el.classList.add('fade');
-        setTimeout(remove, 400);
-        return;
-      }
-      _bubblePos.copy(head).applyMatrix4(pivot.matrixWorld).project(camera);
-      // Behind the camera or off-screen: hide instead of mirroring.
-      if (_bubblePos.z > 1) { el.style.visibility = 'hidden'; return; }
-      el.style.visibility = 'visible';
-      const x = (_bubblePos.x * 0.5 + 0.5) * window.innerWidth;
-      const y = (-_bubblePos.y * 0.5 + 0.5) * window.innerHeight;
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-    }
-    track();
-    onRender(track);
+    const born = performance.now();
+    eggActive = true;
+    eggDeadline = born + EGG.popupMs;
   }
 
   window.addEventListener('keydown', (e) => {
@@ -143,6 +157,18 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
 
   const system = function physicsSystem(simDt) {
     const frozen = reducedMotion.matches;
+
+    // Egg sprite: despawn when its lifetime expires.
+    if (eggActive && performance.now() > eggDeadline) {
+      eggActive = false;
+      const sprite = window.__eggSprite;
+      if (sprite) {
+        pivot.remove(sprite);
+        sprite.material.map?.dispose();
+        sprite.material.dispose();
+        window.__eggSprite = null;
+      }
+    }
 
     // Keep the capybara hull synced with the spinning pivot: same
     // position and Y rotation as the visual pivot.
