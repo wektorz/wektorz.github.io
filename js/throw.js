@@ -1,22 +1,40 @@
 import * as THREE from 'three';
 
-// Throw interaction: right-drag (or Shift + left-drag) charges a throw;
-// releasing launches a ball from the camera through the pointer. Left-drag
-// stays with OrbitControls for camera orbiting.
+// Throw interaction: right-drag (or Shift + left-drag) aims a throw; the
+// drag vector sets direction (drag away from the press point) and distance
+// sets power. Releasing launches the ball from just in front of the camera.
+// Left-drag stays with OrbitControls for camera orbiting.
 export function createThrowSystem(canvas, camera, controls, physics, S) {
   const T = S.physics.throw;
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const origin = new THREE.Vector3();
-  const dir = new THREE.Vector3();
+  const baseDir = new THREE.Vector3();
+  const dragVec = new THREE.Vector3();
+  const aim = new THREE.Vector3();
 
   let dragging = false;
   let pointerId = null;
   let startX = 0;
   let startY = 0;
 
-  function pointerNDC(e) {
-    ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  // Screen-space aim: the drag vector (release - press) is added to the
+  // camera's view direction at the press point, so dragging right throws
+  // right, dragging up throws up. powerRange px of drag = full power.
+  function aimDirection(e) {
+    ndc.set((startX / window.innerWidth) * 2 - 1, -(startY / window.innerHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    baseDir.copy(raycaster.ray.direction);
+    const dx = (e.clientX - startX) / window.innerWidth * 2;
+    const dy = -(e.clientY - startY) / window.innerHeight * 2;
+    // Build the screen-plane basis at the press point.
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    dragVec.set(0, 0, 0).addScaledVector(right, dx).addScaledVector(up, dy);
+    const power = Math.min(1, Math.hypot(e.clientX - startX, e.clientY - startY) / T.powerRange) * T.powerGain;
+    aim.copy(baseDir).addScaledVector(dragVec.normalize(), Math.hypot(dx, dy) * T.aimSpread * power);
+    aim.normalize();
+    return { aim, power };
   }
 
   // Pointer capture keeps the drag alive outside the canvas; some synthetic
@@ -44,15 +62,10 @@ export function createThrowSystem(canvas, camera, controls, physics, S) {
     pointerId = null;
     release(e);
     controls.enabled = true;
-    // Launch from just in front of the camera along the pointer ray; drag
-    // distance scales the power (a long flick throws harder than a tap).
-    pointerNDC(e);
-    raycaster.setFromCamera(ndc, camera);
-    origin.copy(camera.position).addScaledVector(raycaster.ray.direction, T.spawnAhead);
-    dir.copy(raycaster.ray.direction);
-    const dragPx = Math.hypot(e.clientX - startX, e.clientY - startY);
-    const power = Math.min(1, dragPx / T.powerRange) * T.powerGain;
-    physics.throwBall(origin, dir, T.speed * Math.max(T.minScale, power));
+    // Launch from just in front of the camera, aimed by the drag vector.
+    const { aim: a, power } = aimDirection(e);
+    origin.copy(camera.position).addScaledVector(a, T.spawnAhead);
+    physics.throwBall(origin, a, T.speed * Math.max(T.minScale, power));
   }
 
   canvas.addEventListener('pointerdown', (e) => {

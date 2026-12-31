@@ -198,7 +198,8 @@
       "spawnAhead": 0.6,
       "minScale": 0.35,
       "powerGain": 1.8,
-      "powerRange": 400
+      "powerRange": 400,
+      "aimSpread": 1.2
     },
     "easterEgg": {
       "throwCount": 100,
