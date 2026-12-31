@@ -12,6 +12,8 @@ export function createThrowSystem(canvas, camera, controls, physics, S) {
 
   let dragging = false;
   let pointerId = null;
+  let startX = 0;
+  let startY = 0;
 
   function pointerNDC(e) {
     ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
@@ -29,6 +31,8 @@ export function createThrowSystem(canvas, camera, controls, physics, S) {
   function beginThrow(e) {
     dragging = true;
     pointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
     capture(e);
     // Suppress orbiting while throwing.
     controls.enabled = false;
@@ -40,12 +44,15 @@ export function createThrowSystem(canvas, camera, controls, physics, S) {
     pointerId = null;
     release(e);
     controls.enabled = true;
-    // Launch from just in front of the camera along the pointer ray.
+    // Launch from just in front of the camera along the pointer ray; drag
+    // distance scales the power (a long flick throws harder than a tap).
     pointerNDC(e);
     raycaster.setFromCamera(ndc, camera);
     origin.copy(camera.position).addScaledVector(raycaster.ray.direction, T.spawnAhead);
     dir.copy(raycaster.ray.direction);
-    physics.throwBall(origin, dir, T.speed);
+    const dragPx = Math.hypot(e.clientX - startX, e.clientY - startY);
+    const power = Math.min(1, dragPx / T.powerRange) * T.powerGain;
+    physics.throwBall(origin, dir, T.speed * Math.max(T.minScale, power));
   }
 
   canvas.addEventListener('pointerdown', (e) => {

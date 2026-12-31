@@ -195,7 +195,10 @@
     },
     "throw": {
       "speed": 9,
-      "spawnAhead": 0.6
+      "spawnAhead": 0.6,
+      "minScale": 0.35,
+      "powerGain": 1.8,
+      "powerRange": 400
     },
     "easterEgg": {
       "throwCount": 100,
