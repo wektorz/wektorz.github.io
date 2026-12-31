@@ -113,12 +113,13 @@ controls.maxDistance = 12;
 // Environment (image-based lighting)
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+scene.environmentIntensity = 0.25; // low: the world is dusk-lit, not a studio
 pmrem.dispose();
 
-// Lighting
-scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40342c, 0.6));
-const key = new THREE.DirectionalLight(0xffffff, 1.8);
+// Lighting — tuned to the scene's dusk palette so the capybara sits
+// in the same light as the ground, hills and grass
+scene.add(new THREE.HemisphereLight(0xd8c2a4, 0x2c241c, 0.5));
+const key = new THREE.DirectionalLight(0xffd9a8, 1.05); // warm late sun
 key.position.set(3, 5, 4);
 key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
@@ -129,7 +130,7 @@ key.shadow.camera.far = 15;
 key.shadow.radius = 6;
 key.shadow.bias = -0.0005;
 scene.add(key);
-const rim = new THREE.DirectionalLight(0x88aaff, 0.6);
+const rim = new THREE.DirectionalLight(0x7186b8, 0.35); // dim sky bounce
 rim.position.set(-4, 2, -3);
 scene.add(rim);
 
@@ -244,6 +245,7 @@ const grassMat = new THREE.ShaderMaterial({
     uFogNear: { value: 14 },
     uFogFar: { value: 38 },
     uLightDir: { value: new THREE.Vector3(3, 5, 4).normalize() },
+    uLightColor: { value: new THREE.Color(0xffd9a8) },
   },
   vertexShader: `
     uniform float uTime;
@@ -273,6 +275,7 @@ const grassMat = new THREE.ShaderMaterial({
     uniform float uFogNear;
     uniform float uFogFar;
     uniform vec3 uLightDir;
+    uniform vec3 uLightColor;
     varying float vH;
     varying vec3 vWorld;
     varying vec3 vNormal;
@@ -281,6 +284,7 @@ const grassMat = new THREE.ShaderMaterial({
       col *= mix(0.55, 1.0, vH); // ambient occlusion near the ground
       float diff = max(dot(normalize(vNormal), uLightDir), 0.0);
       col *= 0.55 + 0.45 * diff;
+      col *= mix(vec3(1.0), uLightColor, 0.6); // same warm key as the capybara
       // Backlit translucency: blades glow when seen against the light
       vec3 viewDir = normalize(cameraPosition - vWorld);
       float back = pow(max(dot(viewDir, -uLightDir), 0.0), 3.0) * vH;
