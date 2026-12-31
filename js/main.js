@@ -11,6 +11,7 @@ import { createSpinSystem } from './spin.js';
 import { createWindSystem } from './wind.js';
 import { createPhysicsSystem } from './physics.js';
 import { createThrowSystem } from './throw.js';
+import { createTouchSystem, isTouchDevice } from './touch.js';
 import { createQualitySystem } from './quality.js';
 
 const canvas = document.getElementById('scene');
@@ -66,6 +67,7 @@ async function boot() {
   createPhysicsSystem(scene, pivotPromise, reducedMotion, S, camera, loop.onRender).then((physics) => {
     loop.add(physics);
     loop.add(createThrowSystem(canvas, camera, controls, physics, S));
+    if (isTouchDevice()) loop.add(createTouchSystem(canvas, camera, physics, S));
   });
 
   // Adaptive quality: degrade pixel ratio, grass density, shadows under load.
