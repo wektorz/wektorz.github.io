@@ -137,7 +137,7 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(material);
-    const scale = 0.003; // world units per canvas pixel
+    const scale = 0.001; // world units per canvas pixel
     sprite.scale.set(canvas.width * scale, canvas.height * scale, 1);
     sprite.position.set(0, 2.4, 0); // above the head, in pivot space
     pivot.add(sprite);
