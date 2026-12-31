@@ -37,6 +37,25 @@ function makeMangoGeometry(radius) {
     }
     pos.setXYZ(i, v.x, v.y, v.z);
   }
+
+  // Cylindrical UVs around the long (x) axis instead of the sphere's
+  // spherical UVs: spherical UVs fan every column into one point at the
+  // poles, so texture detail aliases/shimmers where the UVs converge (the
+  // top of a resting mango). Here u wraps around the circumference and v
+  // runs along the fruit, so the top sits mid-texture with uniform texel
+  // density. The u wrap seam is a single meridian line; the texture is
+  // detail-only, so it is invisible.
+  {
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const ang = Math.atan2(v.z, v.y); // around the long axis
+      uv[i * 2] = (ang / (Math.PI * 2)) + 0.5;
+      uv[i * 2 + 1] = THREE.MathUtils.clamp(v.x / (radius * 1.6) + 0.5, 0, 1);
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+
   geo.computeVertexNormals();
 
   // Weld normals across coincident vertices: SphereGeometry duplicates the
