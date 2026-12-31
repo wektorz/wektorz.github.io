@@ -135,6 +135,12 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     spawnBall(origin.x, origin.y, origin.z, dir.x * speed, dir.y * speed, dir.z * speed);
   }
 
+  // Drop a ball at rest at a world point (tap on touch devices).
+  function dropAt(x, y, z) {
+    countSpawn();
+    return spawnBall(x, y, z, 0, 0, 0);
+  }
+
   // Easter egg: 100 spawned balls earns a speech-bubble sprite above the
   // capybara's head. It lives in the scene for EGG.popupMs, bobbing and
   // facing the camera, then despawns. No DOM, no per-frame hooks.
@@ -234,9 +240,10 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     }
   };
 
-  // The throw system consumes this via physics.throwBall / holdBall.
+  // The throw system consumes this via physics.throwBall / holdBall / dropAt.
   system.throwBall = throwBall;
   system.holdBall = holdBall;
+  system.dropAt = dropAt;
   system.moveHeld = moveHeld;
   system.releaseHeld = releaseHeld;
   system.discardHeld = discardHeld;
