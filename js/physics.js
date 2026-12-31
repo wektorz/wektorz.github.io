@@ -65,9 +65,9 @@ function makeMangoGeometry(radius) {
   // whole ripening gradient -- the texture is detail-only, so there is no
   // UV seam to show a color jump.
   const colors = new Float32Array(pos.count * 3);
-  const green = new THREE.Color(0x557f22);
-  const gold = new THREE.Color(0xe09a3c);
-  const red = new THREE.Color(0xc44628);
+  const green = new THREE.Color(0x6d9430);
+  const gold = new THREE.Color(0xf0b04a);
+  const red = new THREE.Color(0xcf5a30);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
@@ -75,7 +75,8 @@ function makeMangoGeometry(radius) {
     if (t < 0) {
       c.lerpColors(green, gold, Math.pow(t + 1, 0.8));
     } else {
-      c.lerpColors(gold, red, Math.pow(t, 1.6));
+      // Blush only on the far cheek: stays gold until t > 0.55, then ramps.
+      c.lerpColors(gold, red, Math.max(0, (t - 0.55) / 0.45) * 0.75);
     }
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
