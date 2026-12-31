@@ -1,40 +1,31 @@
 import * as THREE from 'three';
 
-// Throw interaction: right-drag (or Shift + left-drag) aims a throw; the
-// drag vector sets direction (drag away from the press point) and distance
-// sets power. Releasing launches the ball from just in front of the camera.
-// Left-drag stays with OrbitControls for camera orbiting.
+// Slingshot interaction: right-drag (or Shift + left-drag) spawns a ball
+// frozen at the cursor's world point; dragging moves it, and lifting the
+// button releases it with the drag velocity. Drag distance sets power,
+// drag direction steers the throw. Left-drag stays with OrbitControls.
 export function createThrowSystem(canvas, camera, controls, physics, S) {
   const T = S.physics.throw;
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  const origin = new THREE.Vector3();
-  const baseDir = new THREE.Vector3();
-  const dragVec = new THREE.Vector3();
-  const aim = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  const prev = new THREE.Vector3();
+  const vel = new THREE.Vector3();
 
   let dragging = false;
   let pointerId = null;
   let startX = 0;
   let startY = 0;
+  let lastX = 0;
+  let lastY = 0;
+  let lastT = 0;
 
-  // Screen-space aim: the drag vector (release - press) is added to the
-  // camera's view direction at the press point, so dragging right throws
-  // right, dragging up throws up. powerRange px of drag = full power.
-  function aimDirection(e) {
-    ndc.set((startX / window.innerWidth) * 2 - 1, -(startY / window.innerHeight) * 2 + 1);
+  // World point under the pointer at a fixed depth in front of the camera.
+  function cursorPoint(cx, cy, out) {
+    ndc.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    baseDir.copy(raycaster.ray.direction);
-    const dx = (e.clientX - startX) / window.innerWidth * 2;
-    const dy = -(e.clientY - startY) / window.innerHeight * 2;
-    // Build the screen-plane basis at the press point.
-    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-    dragVec.set(0, 0, 0).addScaledVector(right, dx).addScaledVector(up, dy);
-    const power = Math.min(1, Math.hypot(e.clientX - startX, e.clientY - startY) / T.powerRange) * T.powerGain;
-    aim.copy(baseDir).addScaledVector(dragVec.normalize(), Math.hypot(dx, dy) * T.aimSpread * power);
-    aim.normalize();
-    return { aim, power };
+    out.copy(raycaster.ray.direction).multiplyScalar(T.holdDepth).add(camera.position);
+    return out;
   }
 
   // Pointer capture keeps the drag alive outside the canvas; some synthetic
@@ -46,37 +37,66 @@ export function createThrowSystem(canvas, camera, controls, physics, S) {
     try { canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
   }
 
-  function beginThrow(e) {
+  function beginHold(e) {
     dragging = true;
     pointerId = e.pointerId;
-    startX = e.clientX;
-    startY = e.clientY;
+    startX = lastX = e.clientX;
+    startY = lastY = e.clientY;
+    lastT = performance.now();
     capture(e);
     // Suppress orbiting while throwing.
     controls.enabled = false;
+    // Spawn the ball at the cursor's world point, frozen mid-air.
+    cursorPoint(e.clientX, e.clientY, point);
+    physics.holdBall(point.x, point.y, point.z);
   }
 
-  function endThrow(e) {
+  function moveHold(e) {
+    if (!dragging || e.pointerId !== pointerId) return;
+    cursorPoint(e.clientX, e.clientY, point);
+    physics.moveHeld(point.x, point.y, point.z);
+  }
+
+  function endHold(e) {
     if (!dragging || e.pointerId !== pointerId) return;
     dragging = false;
     pointerId = null;
     release(e);
     controls.enabled = true;
-    // Launch from just in front of the camera, aimed by the drag vector.
-    const { aim: a, power } = aimDirection(e);
-    origin.copy(camera.position).addScaledVector(a, T.spawnAhead);
-    physics.throwBall(origin, a, T.speed * Math.max(T.minScale, power));
+    // Release velocity: world-space drag velocity from the last pointer
+    // move (flick fast = hard throw); a tap falls back to the view
+    // direction so the ball still leaves the cursor forward.
+    const dt = Math.max(8, performance.now() - lastT) / 1000;
+    cursorPoint(e.clientX, e.clientY, point);
+    raycaster.setFromCamera(
+      new THREE.Vector2((lastX / window.innerWidth) * 2 - 1, -(lastY / window.innerHeight) * 2 + 1),
+      camera
+    );
+    prev.copy(raycaster.ray.direction).multiplyScalar(T.holdDepth).add(camera.position);
+    vel.copy(point).sub(prev).divideScalar(dt);
+    const power = Math.min(1, Math.hypot(e.clientX - startX, e.clientY - startY) / T.powerRange) * T.powerGain;
+    const total = T.speed * Math.max(T.minScale, power);
+    const dir = new THREE.Vector3();
+    if (vel.length() > 0.5) {
+      dir.copy(vel).normalize();
+    } else {
+      raycaster.setFromCamera(ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1), camera);
+      dir.copy(raycaster.ray.direction);
+    }
+    physics.releaseHeld(dir.x * total, dir.y * total, dir.z * total);
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button === 2 || (e.button === 0 && e.shiftKey)) beginThrow(e);
+    if (e.button === 2 || (e.button === 0 && e.shiftKey)) beginHold(e);
   });
-  canvas.addEventListener('pointerup', endThrow);
+  canvas.addEventListener('pointermove', moveHold);
+  canvas.addEventListener('pointerup', endHold);
   canvas.addEventListener('pointercancel', (e) => {
     if (dragging && e.pointerId === pointerId) {
       dragging = false;
       pointerId = null;
       controls.enabled = true;
+      physics.discardHeld();
     }
   });
   // Right-drag must not open the context menu.

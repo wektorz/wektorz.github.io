@@ -199,7 +199,7 @@
       "minScale": 0.35,
       "powerGain": 1.8,
       "powerRange": 400,
-      "aimSpread": 1.2
+      "holdDepth": 4
     },
     "easterEgg": {
       "throwCount": 100,

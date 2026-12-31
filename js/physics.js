@@ -74,6 +74,41 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     return ball;
   }
 
+  // Slingshot: right-drag spawns a ball held at a world point (kinematic,
+  // frozen mid-air); the throw system updates its position while dragging
+  // and releases it with the drag velocity on lift. The easter-egg count
+  // happens once per throw, at release.
+  let held = null; // { ball, body }
+
+  function holdBall(x, y, z) {
+    const ball = spawnBall(x, y, z, 0, 0, 0);
+    if (!ball) return null;
+    ball.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    held = { ball, body: ball.body };
+    return held;
+  }
+
+  function moveHeld(x, y, z) {
+    if (held) held.body.setNextKinematicTranslation({ x, y, z });
+  }
+
+  function releaseHeld(vx, vy, vz) {
+    if (!held) return;
+    countSpawn();
+    held.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    held.body.setLinvel({ x: vx, y: vy, z: vz }, true);
+    held = null;
+  }
+
+  function discardHeld() {
+    if (!held) return;
+    world.removeRigidBody(held.body);
+    held.ball.body = null;
+    held.ball.active = false;
+    held.ball.mesh.visible = false;
+    held = null;
+  }
+
   // Every spawned ball (drop or throw) counts toward the easter egg;
   // the count tracks attempts, not successful spawns, so a full pool
   // cannot stall it.
@@ -153,7 +188,7 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
   });
 
   // Debug hook for headless verification; harmless in production.
-  window.__physicsDebug = { balls, world, capyBody, throwBall, get throws() { return throwCount; } };
+  window.__physicsDebug = { balls, world, capyBody, throwBall, holdBall, moveHeld, releaseHeld, get throws() { return throwCount; }, get held() { return held; } };
 
   const system = function physicsSystem(simDt) {
     const frozen = reducedMotion.matches;
@@ -199,7 +234,11 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     }
   };
 
-  // The throw system consumes this via physics.throwBall.
+  // The throw system consumes this via physics.throwBall / holdBall.
   system.throwBall = throwBall;
+  system.holdBall = holdBall;
+  system.moveHeld = moveHeld;
+  system.releaseHeld = releaseHeld;
+  system.discardHeld = discardHeld;
   return system;
 }
