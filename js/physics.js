@@ -74,8 +74,18 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     return ball;
   }
 
+  // Every spawned ball (drop or throw) counts toward the easter egg;
+  // the count tracks attempts, not successful spawns, so a full pool
+  // cannot stall it.
+  let throwCount = 0;
+  function countSpawn() {
+    throwCount++;
+    if (throwCount === EGG.throwCount) eggPopup();
+  }
+
   // Drop from above the capybara with a little random offset (Space).
   function dropBall() {
+    countSpawn();
     const x = (Math.random() - 0.5) * 1.2;
     const z = (Math.random() - 0.5) * 1.2;
     spawnBall(x, B.dropHeight, z,
@@ -83,12 +93,8 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
   }
 
   // Throw a ball from a world-space origin along a direction with speed.
-  // The egg counts attempted throws, not successful spawns: a full pool
-  // must not stall the count.
-  let throwCount = 0;
   function throwBall(origin, dir, speed) {
-    throwCount++;
-    if (throwCount === EGG.throwCount) eggPopup();
+    countSpawn();
     spawnBall(origin.x, origin.y, origin.z, dir.x * speed, dir.y * speed, dir.z * speed);
   }
 
