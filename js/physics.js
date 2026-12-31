@@ -39,6 +39,27 @@ function makeMangoGeometry(radius) {
   }
   geo.computeVertexNormals();
 
+  // Weld normals across coincident vertices: SphereGeometry duplicates the
+  // seam meridian (and splits the poles), so computeVertexNormals leaves a
+  // shading discontinuity there. Averaging normals of same-position
+  // vertices makes lighting continuous across the seam.
+  {
+    const nrm = geo.attributes.normal;
+    const acc = new Map();
+    const key = (i) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+    for (let i = 0; i < pos.count; i++) {
+      const k = key(i);
+      let a = acc.get(k);
+      if (!a) { a = [0, 0, 0]; acc.set(k, a); }
+      a[0] += nrm.getX(i); a[1] += nrm.getY(i); a[2] += nrm.getZ(i);
+    }
+    for (let i = 0; i < pos.count; i++) {
+      const a = acc.get(key(i));
+      const len = Math.hypot(a[0], a[1], a[2]) || 1;
+      nrm.setXYZ(i, a[0] / len, a[1] / len, a[2] / len);
+    }
+  }
+
   // Vertex colors along the long axis: green near the stem, golden-orange
   // through the body, red blush on the opposite cheek. This carries the
   // whole ripening gradient -- the texture is detail-only, so there is no
