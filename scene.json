@@ -1,0 +1,197 @@
+{
+  "fog": {
+    "color": "0x1c1614",
+    "near": 14,
+    "far": 38
+  },
+  "envIntensity": 0.25,
+  "hemi": {
+    "sky": "0xd8c2a4",
+    "ground": "0x2c241c",
+    "intensity": 0.5
+  },
+  "key": {
+    "color": "0xffd9a8",
+    "intensity": 1.05,
+    "position": [
+      3,
+      5,
+      4
+    ]
+  },
+  "rim": {
+    "color": "0x7186b8",
+    "intensity": 0.35,
+    "position": [
+      -4,
+      2,
+      -3
+    ]
+  },
+  "sky": {
+    "radius": 45,
+    "top": "0x171310",
+    "horizon": "0x5a4636"
+  },
+  "hills": {
+    "material": "0x2c2318",
+    "items": [
+      {
+        "position": [
+          16.58,
+          0,
+          7.01
+        ],
+        "radius": 3,
+        "scaleY": 0.3
+      },
+      {
+        "position": [
+          13.87,
+          0,
+          18.35
+        ],
+        "radius": 4.5,
+        "scaleY": 0.4
+      },
+      {
+        "position": [
+          3.45,
+          0,
+          27.79
+        ],
+        "radius": 6,
+        "scaleY": 0.5
+      },
+      {
+        "position": [
+          -7.01,
+          0,
+          16.58
+        ],
+        "radius": 7.5,
+        "scaleY": 0.3
+      },
+      {
+        "position": [
+          -18.35,
+          0,
+          13.87
+        ],
+        "radius": 3,
+        "scaleY": 0.4
+      },
+      {
+        "position": [
+          -27.79,
+          0,
+          3.45
+        ],
+        "radius": 4.5,
+        "scaleY": 0.5
+      },
+      {
+        "position": [
+          -16.58,
+          0,
+          -7.01
+        ],
+        "radius": 6,
+        "scaleY": 0.3
+      },
+      {
+        "position": [
+          -13.87,
+          0,
+          -18.35
+        ],
+        "radius": 7.5,
+        "scaleY": 0.4
+      },
+      {
+        "position": [
+          -3.45,
+          0,
+          -27.79
+        ],
+        "radius": 3,
+        "scaleY": 0.5
+      },
+      {
+        "position": [
+          7.01,
+          0,
+          -16.58
+        ],
+        "radius": 4.5,
+        "scaleY": 0.3
+      },
+      {
+        "position": [
+          18.35,
+          0,
+          -13.87
+        ],
+        "radius": 6,
+        "scaleY": 0.4
+      },
+      {
+        "position": [
+          27.79,
+          0,
+          -3.45
+        ],
+        "radius": 7.5,
+        "scaleY": 0.5
+      }
+    ]
+  },
+  "ground": {
+    "radius": 40,
+    "color": "0x3d3322"
+  },
+  "contact": {
+    "radius": 1.1,
+    "opacity": 0.3
+  },
+  "grass": {
+    "blades": 5,
+    "height": 0.45,
+    "width": 0.055,
+    "count": 8000,
+    "inner": 1.2,
+    "outer": 11,
+    "base": "0x2e3d1e",
+    "tip": "0x9cae4a",
+    "swayX": 0.1,
+    "swayZ": 0.06,
+    "warmTint": 0.3
+  },
+  "dust": {
+    "count": 250,
+    "span": 24,
+    "color": "0xcbb890",
+    "size": 0.035,
+    "opacity": 0.45
+  },
+  "spin": {
+    "speed": 0.8,
+    "step": 0.4,
+    "max": 4
+  },
+  "physics": {
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "balls": {
+      "max": 12,
+      "radius": 0.25,
+      "lifetime": 12,
+      "dropHeight": 4,
+      "restitution": 0.65,
+      "color": "0xc96f3a"
+    }
+  }
+}

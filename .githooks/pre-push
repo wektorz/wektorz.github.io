@@ -1,31 +1,14 @@
 #!/bin/sh
-# Refuse to push stale generated files: js/params.js must match gen.py,
-# and every js/*.js module must parse as ES module syntax.
-# If this fails, run:  python3 gen.py  and commit the result.
+# Refuse to push broken scene data or unparseable modules:
+# scene.json must be valid JSON matching the schema enforced by
+# js/scene.js, and every js/*.js must parse as ES module syntax.
 set -e
 
 repo=$(git rev-parse --show-toplevel)
-tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
 
-python3 - "$repo" "$tmp" <<'EOF'
-import sys
-from pathlib import Path
+python3 "$(git rev-parse --show-toplevel)/.githooks/check-scene.py" "$repo/scene.json"
 
-repo, tmp = Path(sys.argv[1]), Path(sys.argv[2])
-sys.path.insert(0, str(repo))
-import gen  # noqa: E402
-
-tmp.write_text(gen.render(gen.PARAMS))
-EOF
-
-if ! cmp -s "$tmp" "$repo/js/params.js"; then
-  echo "pre-push: js/params.js is out of date — it does not match gen.py's PARAMS." >&2
-  echo "pre-push: run 'python3 gen.py', review the diff, commit, and push again." >&2
-  exit 1
-fi
-
-# Syntax-check every module (including generated params.js).
+# Syntax-check every module.
 for f in "$repo"/js/*.js; do
   node --check "$f" || { echo "pre-push: $f does not parse as an ES module." >&2; exit 1; }
 done

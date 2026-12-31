@@ -1,27 +1,22 @@
 import * as THREE from 'three';
 import * as RAPIER from 'rapier';
-import { P } from './params.js';
 
 // Rapier physics: fixed ground, a kinematic capsule around the capybara,
 // and dynamic balls dropped with Space that bounce and roll.
+// All tunables live in scene.json under "physics".
 const UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion();
 const _base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 
-const BALL_RADIUS = 0.25;
-const BALL_LIFETIME = 12; // seconds before a ball is recycled
-const MAX_BALLS = 12;
-const DROP_HEIGHT = 4;
-
-export async function createPhysicsSystem(scene, pivot, reducedMotion, injectedWorld = null) {
-  if (!injectedWorld) {
-    await RAPIER.init();
-  }
-  const world = injectedWorld ?? new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+export async function createPhysicsSystem(scene, pivot, reducedMotion, S) {
+  await RAPIER.init();
+  const [gx, gy, gz] = S.physics.gravity;
+  const world = new RAPIER.World({ x: gx, y: gy, z: gz });
+  const B = S.physics.balls;
 
   // Fixed ground plane collider (matches the visual ground disc).
   world.createCollider(
-    RAPIER.ColliderDesc.cuboid(P.ground.radius, 0.5, P.ground.radius)
+    RAPIER.ColliderDesc.cuboid(S.ground.radius, 0.5, S.ground.radius)
       .setTranslation(0, -0.5, 0)
       .setFriction(0.8)
       .setRestitution(0.2)
@@ -37,10 +32,10 @@ export async function createPhysicsSystem(scene, pivot, reducedMotion, injectedW
   capyBody.setRotation({ x: 0, y: 0, z: 0.7071, w: 0.7071 }, true);
 
   // Ball pool: mesh + rigid body pairs.
-  const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 20, 14);
-  const ballMat = new THREE.MeshStandardMaterial({ color: 0xc96f3a, roughness: 0.55 });
+  const ballGeo = new THREE.SphereGeometry(B.radius, 20, 14);
+  const ballMat = new THREE.MeshStandardMaterial({ color: B.color, roughness: 0.55 });
   const balls = [];
-  for (let i = 0; i < MAX_BALLS; i++) {
+  for (let i = 0; i < B.max; i++) {
     const mesh = new THREE.Mesh(ballGeo, ballMat);
     mesh.castShadow = true;
     mesh.visible = false;
@@ -57,12 +52,12 @@ export async function createPhysicsSystem(scene, pivot, reducedMotion, injectedW
     const z = (Math.random() - 0.5) * 1.2;
     ball.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(x, DROP_HEIGHT, z)
+        .setTranslation(x, B.dropHeight, z)
         .setLinvel((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5)
         .setCcdEnabled(true)
     );
     world.createCollider(
-      RAPIER.ColliderDesc.ball(BALL_RADIUS).setRestitution(0.65).setFriction(0.6),
+      RAPIER.ColliderDesc.ball(B.radius).setRestitution(B.restitution).setFriction(0.6),
       ball.body
     );
     ball.mesh.visible = true;
@@ -91,7 +86,7 @@ export async function createPhysicsSystem(scene, pivot, reducedMotion, injectedW
     for (const ball of balls) {
       if (!ball.active) continue;
       ball.age += simDt;
-      if (ball.age > BALL_LIFETIME || ball.body.translation().y < -5) {
+      if (ball.age > B.lifetime || ball.body.translation().y < -5) {
         ball.active = false;
         ball.mesh.visible = false;
         world.removeRigidBody(ball.body);

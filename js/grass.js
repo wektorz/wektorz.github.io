@@ -5,15 +5,15 @@ import * as THREE from 'three';
 // backlit translucency, distance fade into the fog.
 
 // Blade tuft: blades fanned around a center, tapered to a point
-function buildTuftGeometry(P) {
-  const BLADES = P.grass.blades, H = P.grass.height;
+function buildTuftGeometry(S) {
+  const BLADES = S.grass.blades, H = S.grass.height;
   const posArr = [], norArr = [], uvArr = [], idxArr = [];
   let base = 0;
   for (let b = 0; b < BLADES; b++) {
     const ang = (b / BLADES) * Math.PI * 2 + b * 0.7;
     const lean = 0.05 + (b % 3) * 0.03;
     const h = H * (0.75 + (b % 3) * 0.15);
-    const w = P.grass.width;
+    const w = S.grass.width;
     const cx = Math.cos(ang), cz = Math.sin(ang);
     const px = -cz, pz = cx; // perpendicular
     // 4 segments so the blade can bend smoothly
@@ -44,23 +44,23 @@ function buildTuftGeometry(P) {
   return geo;
 }
 
-export function buildGrass(scene, P, wind) {
-  const grassGeo = buildTuftGeometry(P);
+export function buildGrass(scene, S, wind) {
+  const grassGeo = buildTuftGeometry(S);
   const grassMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
       uTime: wind.uTime,
-      uBase: { value: new THREE.Color(P.grass.base) },   // shaded root
-      uTip: { value: new THREE.Color(P.grass.tip) },     // sunlit green tip
-      uFog: { value: new THREE.Color(P.fog.color) },
-      uFogNear: { value: P.fog.near },
-      uFogFar: { value: P.fog.far },
-      uLightDir: { value: new THREE.Vector3(...P.key.pos).normalize() },
-      uLightColor: { value: new THREE.Color(P.key.color) },
-      uSwayX: { value: P.grass.swayX },
-      uSwayZ: { value: P.grass.swayZ },
-      uWarmTint: { value: P.grass.warmTint },
-      uHeight: { value: P.grass.height },
+      uBase: { value: new THREE.Color(S.grass.base) },   // shaded root
+      uTip: { value: new THREE.Color(S.grass.tip) },     // sunlit green tip
+      uFog: { value: new THREE.Color(S.fog.color) },
+      uFogNear: { value: S.fog.near },
+      uFogFar: { value: S.fog.far },
+      uLightDir: { value: new THREE.Vector3(...S.key.position).normalize() },
+      uLightColor: { value: new THREE.Color(S.key.color) },
+      uSwayX: { value: S.grass.swayX },
+      uSwayZ: { value: S.grass.swayZ },
+      uWarmTint: { value: S.grass.warmTint },
+      uHeight: { value: S.grass.height },
     },
     vertexShader: `
       uniform float uTime;
@@ -113,13 +113,13 @@ export function buildGrass(scene, P, wind) {
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const grass = new THREE.InstancedMesh(grassGeo, grassMat, P.grass.count);
+  const grass = new THREE.InstancedMesh(grassGeo, grassMat, S.grass.count);
   grass.frustumCulled = false; // instance spread exceeds the base geometry's bounds
   {
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < P.grass.count; i++) {
+    for (let i = 0; i < S.grass.count; i++) {
       // Dense ring around the capybara, thinning out toward the fog
-      const r = Math.sqrt(P.grass.inner ** 2 + Math.random() * (P.grass.outer ** 2 - P.grass.inner ** 2));
+      const r = Math.sqrt(S.grass.inner ** 2 + Math.random() * (S.grass.outer ** 2 - S.grass.inner ** 2));
       const a = Math.random() * Math.PI * 2;
       dummy.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
       dummy.rotation.y = Math.random() * Math.PI * 2;

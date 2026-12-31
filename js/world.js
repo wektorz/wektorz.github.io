@@ -3,9 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Scene, fog, camera and orbit controls.
-export function createWorld(P) {
+export function createWorld(S) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(P.fog.color, P.fog.near, P.fog.far);
+  scene.fog = new THREE.Fog(S.fog.color, S.fog.near, S.fog.far);
 
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.position.set(0, 1.6, 5);
@@ -24,9 +24,9 @@ export function createControls(camera, canvas) {
 }
 
 // Environment (image-based lighting): bake a room into a PMREM texture.
-export function setupEnvironment(renderer, scene, P) {
+export function setupEnvironment(renderer, scene, S) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = P.envIntensity; // low: the world is dusk-lit, not a studio
+  scene.environmentIntensity = S.envIntensity; // low: the world is dusk-lit, not a studio
   pmrem.dispose();
 }

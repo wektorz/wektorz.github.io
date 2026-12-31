@@ -1,4 +1,4 @@
-import { P } from './params.js';
+import { loadScene } from './scene.js';
 import { createRenderer } from './renderer.js';
 import { createWorld, createControls, setupEnvironment } from './world.js';
 import { setupLighting } from './lighting.js';
@@ -26,44 +26,57 @@ function fail(msg) {
   statusMsg.after(btn);
 }
 
-const renderer = createRenderer(canvas, fail);
-const { scene, camera } = createWorld(P);
-setupEnvironment(renderer, scene, P);
-const controls = createControls(camera, canvas);
-setupLighting(scene, P);
-buildBackdrop(scene, P);
+async function boot() {
+  let S;
+  try {
+    S = await loadScene();
+  } catch (err) {
+    fail(`Scene failed to load: ${err.message}`);
+    console.error(err);
+    return;
+  }
 
-// Wind time is shared between the grass shader and the dust drift.
-const wind = { uTime: { value: 0 } };
-buildGrass(scene, P, wind);
-const { dustGeo } = buildDust(scene, P);
+  const renderer = createRenderer(canvas, fail);
+  const { scene, camera } = createWorld(S);
+  setupEnvironment(renderer, scene, S);
+  const controls = createControls(camera, canvas);
+  setupLighting(scene, S);
+  buildBackdrop(scene, S);
 
-const pivot = loadCapybara(scene, status, statusBar, fail);
+  // Wind time is shared between the grass shader and the dust drift.
+  const wind = { uTime: { value: 0 } };
+  buildGrass(scene, S, wind);
+  const { dustGeo } = buildDust(scene, S);
 
-// Simulation: fixed-timestep systems; render reads the latest state.
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const loop = createLoop({ simHz: 60 });
-loop.add(createSpinSystem(pivot, reducedMotion));
-loop.add(createWindSystem(wind, (t) => updateDust(dustGeo, P, t), dustGeo, reducedMotion));
+  const pivot = loadCapybara(scene, status, statusBar, fail);
 
-// Physics loads its WASM async; the system registers when ready.
-createPhysicsSystem(scene, pivot, reducedMotion).then((physics) => loop.add(physics));
+  // Simulation: fixed-timestep systems; render reads the latest state.
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const loop = createLoop({ simHz: 60 });
+  loop.add(createSpinSystem(pivot, reducedMotion, S));
+  loop.add(createWindSystem(wind, dustGeo, S, updateDust, reducedMotion));
 
-let visible = true;
-document.addEventListener('visibilitychange', () => {
-  visible = !document.hidden;
-  if (visible) loop.start(); else loop.stop();
-});
+  // Physics loads its WASM async; the system registers when ready.
+  createPhysicsSystem(scene, pivot, reducedMotion, S).then((physics) => loop.add(physics));
 
-loop.onRender(() => {
-  controls.update();
-  renderer.render(scene, camera);
-});
+  let visible = true;
+  document.addEventListener('visibilitychange', () => {
+    visible = !document.hidden;
+    if (visible) loop.start(); else loop.stop();
+  });
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  loop.onRender(() => {
+    controls.update();
+    renderer.render(scene, camera);
+  });
 
-loop.start();
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  loop.start();
+}
+
+boot();
