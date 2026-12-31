@@ -63,7 +63,7 @@ async function boot() {
 
   // Physics loads its WASM async and awaits the model; registers when ready.
   // Throws and the easter egg ride on the physics system once it exists.
-  createPhysicsSystem(scene, pivotPromise, reducedMotion, S).then((physics) => {
+  createPhysicsSystem(scene, pivotPromise, reducedMotion, S, camera, loop.onRender).then((physics) => {
     loop.add(physics);
     loop.add(createThrowSystem(canvas, camera, controls, physics, S));
   });

@@ -199,7 +199,8 @@
     },
     "easterEgg": {
       "throwCount": 100,
-      "popupMs": 4000
+      "popupMs": 10000,
+      "message": "hi iom players"
     }
   },
   "quality": {

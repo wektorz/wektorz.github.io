@@ -7,7 +7,7 @@ import * as RAPIER from 'rapier';
 const UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion();
 
-export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S) {
+export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S, camera, onRender) {
   await RAPIER.init();
   const pivot = await pivotPromise;
   const [gx, gy, gz] = S.physics.gravity;
@@ -83,21 +83,49 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S)
   }
 
   // Throw a ball from a world-space origin along a direction with speed.
+  // The egg counts attempted throws, not successful spawns: a full pool
+  // must not stall the count.
   let throwCount = 0;
   function throwBall(origin, dir, speed) {
-    const ball = spawnBall(origin.x, origin.y, origin.z, dir.x * speed, dir.y * speed, dir.z * speed);
-    if (!ball) return;
     throwCount++;
-    if (throwCount === EGG.THROW_COUNT) eggPopup();
+    if (throwCount === EGG.throwCount) eggPopup();
+    spawnBall(origin.x, origin.y, origin.z, dir.x * speed, dir.y * speed, dir.z * speed);
   }
 
-  // Easter egg: 100 throws earns a greeting.
+  // Easter egg: 100 throws earns a speech bubble beside the capybara's
+  // head that tracks it on screen for EGG.popupMs, then fades out.
+  const _bubblePos = new THREE.Vector3();
   function eggPopup() {
     const el = document.createElement('div');
     el.className = 'egg-popup';
-    el.textContent = 'hi iom players';
+    el.textContent = EGG.message;
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), EGG.POPUP_MS);
+
+    const head = new THREE.Vector3(0, 1.3, 0); // capybara head, local space
+    const deadline = performance.now() + EGG.popupMs;
+    const remove = () => {
+      el.remove();
+      window.__eggBubble = null;
+    };
+    window.__eggBubble = { el, remove };
+
+    function track() {
+      if (performance.now() > deadline) {
+        el.classList.add('fade');
+        setTimeout(remove, 400);
+        return;
+      }
+      _bubblePos.copy(head).applyMatrix4(pivot.matrixWorld).project(camera);
+      // Behind the camera or off-screen: hide instead of mirroring.
+      if (_bubblePos.z > 1) { el.style.visibility = 'hidden'; return; }
+      el.style.visibility = 'visible';
+      const x = (_bubblePos.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-_bubblePos.y * 0.5 + 0.5) * window.innerHeight;
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+    }
+    track();
+    onRender(track);
   }
 
   window.addEventListener('keydown', (e) => {

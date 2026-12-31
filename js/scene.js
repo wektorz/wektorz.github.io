@@ -32,7 +32,7 @@ const SCHEMA = {
       dropHeight: ['number'], restitution: ['number', 'min0'], color: ['color'],
     },
     throw: { speed: ['number', 'min0'], spawnAhead: ['number', 'min0'] },
-    easterEgg: { throwCount: ['int', 'min1'], popupMs: ['number', 'min0'] },
+    easterEgg: { throwCount: ['int', 'min1'], popupMs: ['number', 'min0'], message: ['string'] },
   },
   quality: {
     targetFps: ['number', 'min1'], slowFactor: ['number', 'min1'],
@@ -60,6 +60,9 @@ function checkField(value, kinds, path, errors) {
         break;
       case 'vec3':
         if (isVec3(value)) return;
+        break;
+      case 'string':
+        if (typeof value === 'string' && value.length > 0) return;
         break;
       case 'min0':
         if (typeof value === 'number' && value >= 0) return;

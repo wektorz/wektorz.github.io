@@ -8,7 +8,7 @@
 export function createLoop({ simHz = 60, maxFrame = 0.25 } = {}) {
   const simDt = 1 / simHz;
   const systems = [];
-  let render = () => {};
+  const renderHooks = [];
   let acc = 0;
   let last = null;
   let running = false;
@@ -23,12 +23,12 @@ export function createLoop({ simHz = 60, maxFrame = 0.25 } = {}) {
       for (const system of systems) system(simDt);
       acc -= simDt;
     }
-    render();
+    for (const hook of renderHooks) hook();
   }
 
   return {
     add(system) { systems.push(system); },
-    onRender(fn) { render = fn; },
+    onRender(fn) { renderHooks.push(fn); },
     start() {
       if (running) return;
       running = true;
