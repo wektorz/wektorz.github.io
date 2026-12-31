@@ -8,50 +8,56 @@ const UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion();
 
 // Mango visual: a sphere deformed into the classic mango silhouette —
-// stretched along x, slightly flattened in z, with a dimple at the stem
-// end. The physics collider stays a sphere of the same radius.
+// kidney-curved body, flattened sides, and a short stem beak at one end.
+// Color comes from vertex colors along the long axis (green stem end ->
+// golden body -> red blush), so there is no texture to stripe. The physics
+// collider stays a sphere of the same radius.
 function makeMangoGeometry(radius) {
-  const geo = new THREE.SphereGeometry(radius, 24, 16);
+  const geo = new THREE.SphereGeometry(radius, 28, 20);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    // Elongate along the local x axis; squash z a touch.
-    v.x *= 1.25;
-    v.z *= 0.85;
-    // Stem dimple: pull the +x tip inward where the stem sits.
-    const tip = Math.max(0, v.x / (radius * 1.25) - 0.75) / 0.25;
-    v.x -= tip * radius * 0.18;
-    v.y *= 1 + tip * 0.1;
+    // Long axis is local x. Normalize to [-1, 1] along it.
+    const t = v.x / radius; // -1..1
+    // Kidney curve: the body bends slightly toward -y on the +x (stem) side.
+    const bend = Math.max(0, t) * Math.max(0, t) * 0.22;
+    // Stem beak: near the +x tip, pinch into a short rounded protrusion.
+    const beak = Math.max(0, t - 0.72) / 0.28;
+    // Body proportions: elongated, flattened in z, plump in the middle.
+    const plump = 1 + 0.12 * Math.cos(t * Math.PI * 0.5);
+    v.x = t * radius * 1.32 - beak * radius * 0.28;
+    v.y = v.y * plump * (1 - bend * 0.6) - bend * radius;
+    v.z = v.z * 0.78 * plump;
+    // Beak tip rounds off instead of ending in a point.
+    if (beak > 0) {
+      const shrink = 1 - beak * beak * 0.55;
+      v.y *= shrink;
+      v.z *= shrink;
+    }
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
-  return geo;
-}
 
-// Mango skin: warm green-to-orange gradient with a red blush, painted on a
-// small canvas so every mango shares one texture.
-function makeMangoTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128; c.height = 64;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 128, 0);
-  g.addColorStop(0, '#7ba23f');   // stem end: green
-  g.addColorStop(0.35, '#c9a23a'); // mid: golden
-  g.addColorStop(0.7, '#e08a2e');  // body: orange
-  g.addColorStop(1, '#d4562a');    // blush end: red-orange
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 64);
-  // A few darker speckles for skin character.
-  ctx.fillStyle = 'rgba(120, 70, 20, 0.18)';
-  for (let i = 0; i < 40; i++) {
-    ctx.beginPath();
-    ctx.arc(Math.random() * 128, Math.random() * 64, 1 + Math.random() * 2, 0, Math.PI * 2);
-    ctx.fill();
+  // Vertex colors along the long axis: green near the stem, golden-orange
+  // through the body, red blush on the opposite cheek.
+  const colors = new Float32Array(pos.count * 3);
+  const green = new THREE.Color(0x6f9c33);
+  const gold = new THREE.Color(0xe8a33d);
+  const red = new THREE.Color(0xd9542b);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const t = THREE.MathUtils.clamp(v.x / (radius * 1.32), -1, 1); // -1 stem, +1 blush
+    if (t < 0) {
+      c.lerpColors(green, gold, (t + 1) * 0.9);
+    } else {
+      c.lerpColors(gold, red, t * t);
+    }
+    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
 }
 
 export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S, camera, onRender) {
@@ -87,7 +93,21 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
   // nothing; each slot is a mesh + rigid body pair. Physics stays a sphere
   // (collider radius B.radius); the visual is a mango-shaped ellipsoid.
   const mangoGeo = makeMangoGeometry(B.radius);
-  const mangoMat = new THREE.MeshStandardMaterial({ map: makeMangoTexture(), roughness: 0.5 });
+  // Waxy mango skin: real PBR maps (albedo + roughness + normal) with a
+  // clearcoat sheen. Loaded once; every mango shares them.
+  const texLoader = new THREE.TextureLoader();
+  const mangoAlbedo = texLoader.load('assets/textures/mango-albedo.png');
+  mangoAlbedo.colorSpace = THREE.SRGBColorSpace;
+  const mangoRough = texLoader.load('assets/textures/mango-roughness.png');
+  const mangoNormal = texLoader.load('assets/textures/mango-normal.png');
+  const mangoMat = new THREE.MeshPhysicalMaterial({
+    map: mangoAlbedo,
+    roughnessMap: mangoRough,
+    normalMap: mangoNormal,
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    roughness: 1, metalness: 0,
+    clearcoat: 0.5, clearcoatRoughness: 0.4,
+  });
   const balls = [];
 
   function growBall() {
