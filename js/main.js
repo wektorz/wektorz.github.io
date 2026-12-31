@@ -9,6 +9,7 @@ import { loadCapybara } from './capybara.js';
 import { createLoop } from './loop.js';
 import { createSpinSystem } from './spin.js';
 import { createWindSystem } from './wind.js';
+import { createPhysicsSystem } from './physics.js';
 
 const canvas = document.getElementById('scene');
 const status = document.getElementById('status');
@@ -44,6 +45,9 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const loop = createLoop({ simHz: 60 });
 loop.add(createSpinSystem(pivot, reducedMotion));
 loop.add(createWindSystem(wind, (t) => updateDust(dustGeo, P, t), dustGeo, reducedMotion));
+
+// Physics loads its WASM async; the system registers when ready.
+createPhysicsSystem(scene, pivot, reducedMotion).then((physics) => loop.add(physics));
 
 let visible = true;
 document.addEventListener('visibilitychange', () => {

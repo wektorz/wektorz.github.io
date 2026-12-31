@@ -50,7 +50,7 @@
 <canvas id="scene"></canvas>
 <header>
   <h1>Spinning Capybara</h1>
-  <p class="tag">drag to look around &middot; scroll to zoom &middot; arrow keys to spin</p>
+  <p class="tag">drag to look around &middot; scroll to zoom &middot; arrow keys to spin &middot; space drops a ball</p>
 </header>
 <div id="status"><div class="box"><span id="status-msg">Loading capybara…</span><progress id="status-bar" max="1" value="0"></progress></div></div>
 
@@ -58,7 +58,8 @@
 {
   "imports": {
     "three": "./vendor/three/build/three.module.js",
-    "three/addons/": "./vendor/three/examples/jsm/"
+    "three/addons/": "./vendor/three/examples/jsm/",
+    "rapier": "./vendor/rapier/rapier.mjs"
   }
 }
 </script>
