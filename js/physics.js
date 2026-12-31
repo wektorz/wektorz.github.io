@@ -139,7 +139,7 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
     const sprite = new THREE.Sprite(material);
     const scale = 0.001; // world units per canvas pixel
     sprite.scale.set(canvas.width * scale, canvas.height * scale, 1);
-    sprite.position.set(0, 2.4, 0); // above the head, in pivot space
+    sprite.position.set(0, 1.6, 0); // above the head, in pivot space
     pivot.add(sprite);
     window.__eggSprite = sprite;
 
