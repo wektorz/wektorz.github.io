@@ -123,13 +123,13 @@ export async function createPhysicsSystem(scene, pivotPromise, reducedMotion, S,
   const mangoAlbedo = texLoader.load('assets/textures/mango-albedo.png');
   mangoAlbedo.colorSpace = THREE.SRGBColorSpace;
   const mangoRough = texLoader.load('assets/textures/mango-roughness.png');
-  const mangoNormal = texLoader.load('assets/textures/mango-normal.png');
+  // No normal map: a sphere's UVs converge at the poles, where the
+  // normal-map tangent frame breaks down and shimmers. Skin detail lives
+  // in the albedo (lenticels, speckles) and roughness instead.
   const mangoMat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,      // axial ripening gradient (seam-free)
     map: mangoAlbedo,        // detail-only skin texture, multiplied on top
     roughnessMap: mangoRough,
-    normalMap: mangoNormal,
-    normalScale: new THREE.Vector2(0.8, 0.8),
     roughness: 1, metalness: 0,
     clearcoat: 0.5, clearcoatRoughness: 0.4,
   });
